@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the libraries SFML needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build xvfb libgl1-mesa-dev libegl1-mesa-dev libudev-dev \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev \
+            libfreetype-dev libharfbuzz-dev libflac-dev libvorbis-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCLASHER_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      # The screen tests draw off-screen, which needs a (virtual) display on Linux.
+      - name: Test (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ctest --test-dir build --output-on-failure --parallel 3
+
+      # Windows runners have no GPU driver with OpenGL 2, so only the rules and the bot run there.
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        run: ctest --test-dir build -C Release --output-on-failure --parallel 2 --exclude-regex "^ui$"
+
+      - name: Render the screens without a display
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./build/bin/lines_clasher_capture assets screens
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: screens
+          path: screens
