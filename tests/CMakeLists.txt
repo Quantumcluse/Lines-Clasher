@@ -7,9 +7,10 @@ FetchContent_Declare(doctest
   SYSTEM)
 FetchContent_MakeAvailable(doctest)
 
-add_executable(clasher_tests main.cpp game_tests.cpp)
-target_link_libraries(clasher_tests PRIVATE clasher_game doctest::doctest)
+add_executable(clasher_tests main.cpp game_tests.cpp ui_tests.cpp)
+target_link_libraries(clasher_tests PRIVATE clasher_ui doctest::doctest)
+target_compile_definitions(clasher_tests PRIVATE CLASHER_ASSETS="${PROJECT_SOURCE_DIR}/assets")
 
-foreach(suite rules bot)
+foreach(suite rules bot ui)
   add_test(NAME ${suite} COMMAND clasher_tests --test-suite=${suite})
 endforeach()
